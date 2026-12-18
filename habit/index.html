@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Habit Quest — трекер привычек</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10111b;
+      --panel: #191b2a;
+      --panel-soft: #202338;
+      --text: #f4f4fb;
+      --muted: #a4a8c0;
+      --accent: #9b87ff;
+      --accent-2: #6de0c0;
+      --danger: #ff7d91;
+      --border: rgba(255,255,255,.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 36px 16px;
+      background: radial-gradient(ellipse at 50% 0%, #29254b 0, var(--bg) 55%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .app { width: min(720px, 100%); margin: 0 auto; }
+    header { text-align: center; margin-bottom: 26px; }
+    .eyebrow {
+      display: inline-block; padding: 6px 11px; border: 1px solid var(--border);
+      border-radius: 999px; color: var(--accent-2); font-size: 12px;
+      letter-spacing: .12em; text-transform: uppercase;
+    }
+    h1 { margin: 14px 0 8px; font-size: clamp(30px, 6vw, 46px); letter-spacing: -.04em; }
+    .subtitle { margin: 0; color: var(--muted); line-height: 1.5; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0 16px; }
+    .stat, .panel {
+      background: rgba(25,27,42,.92); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: 0 14px 40px rgba(0,0,0,.18);
+    }
+    .stat { padding: 18px 20px; }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-value { display: block; margin-top: 5px; font-size: 30px; font-weight: 750; }
+    .xp-value { color: var(--accent-2); }
+    .panel { padding: 22px; }
+    .panel h2 { margin: 0 0 16px; font-size: 18px; }
+    .add-form { display: flex; gap: 10px; }
+    input {
+      min-width: 0; flex: 1; padding: 14px 15px; border-radius: 12px;
+      border: 1px solid var(--border); outline: none; background: var(--panel-soft);
+      color: var(--text); font: inherit;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(155,135,255,.14); }
+    button {
+      border: 0; border-radius: 12px; padding: 12px 16px; cursor: pointer;
+      font: inherit; font-weight: 650; transition: transform .15s, opacity .15s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    .add-btn { background: var(--accent); color: #171326; white-space: nowrap; }
+    .list-panel { margin-top: 16px; }
+    .list-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .count { color: var(--muted); font-size: 13px; }
+    #habitList { display: grid; gap: 10px; }
+    .habit {
+      display: flex; align-items: center; gap: 12px; padding: 14px;
+      border: 1px solid var(--border); border-radius: 14px; background: var(--panel-soft);
+    }
+    .habit.done { border-color: rgba(109,224,192,.35); background: rgba(109,224,192,.07); }
+    .habit-main { min-width: 0; flex: 1; }
+    .habit-title { display: block; overflow-wrap: anywhere; font-weight: 600; }
+    .habit.done .habit-title { color: var(--muted); text-decoration: line-through; }
+    .habit-reward { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .toggle-btn { min-width: 112px; background: rgba(109,224,192,.15); color: var(--accent-2); }
+    .habit:not(.done) .toggle-btn { background: rgba(155,135,255,.16); color: #c5baff; }
+    .delete-btn { padding: 10px 12px; background: rgba(255,125,145,.12); color: var(--danger); }
+    .empty { padding: 28px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 14px; }
+    .message { min-height: 20px; margin: 10px 2px 0; color: var(--muted); font-size: 13px; }
+    .message.error { color: var(--danger); }
+    .progress-wrap { margin-top: 18px; }
+    .progress-label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .progress { height: 8px; overflow: hidden; border-radius: 999px; background: #303249; }
+    .progress-bar { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s; }
+    footer { margin-top: 18px; text-align: center; color: var(--muted); font-size: 12px; }
+    @media (max-width: 520px) {
+      body { padding: 24px 12px; }
+      .panel { padding: 16px; }
+      .add-form { flex-direction: column; }
+      .add-btn { width: 100%; }
+      .habit { flex-wrap: wrap; }
+      .habit-main { flex-basis: calc(100% - 34px); }
+      .toggle-btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <span class="eyebrow">Your daily progress</span>
+      <h1>Habit Quest</h1>
+      <p class="subtitle">Маленькие действия каждый день — большой результат.</p>
+    </header>
+
+    <section class="stats" aria-label="Статистика игрока">
+      <div class="stat">
+        <span class="stat-label">Опыт · XP</span>
+        <strong class="stat-value xp-value" id="xpValue">0</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Уровень · Level</span>
+        <strong class="stat-value" id="levelValue">1</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Добавить привычку</h2>
+      <form class="add-form" id="habitForm">
+        <input id="habitInput" type="text" maxlength="80" placeholder="Например, выпить стакан воды" autocomplete="off" aria-label="Название привычки">
+        <button class="add-btn" type="submit">＋ Добавить</button>
+      </form>
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel list-panel">
+      <div class="list-heading">
+        <h2>Мои привычки</h2>
+        <span class="count" id="habitCount">0 привычек</span>
+      </div>
+      <div id="habitList">
+        <div class="empty">Пока здесь пусто. Добавьте первую привычку!</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Прогресс до следующего уровня</span><span id="progressText">0 / 100 XP</span></div>
+        <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+    </section>
+    <footer>Награда за выполнение каждой привычки — 10 XP</footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    const STORAGE_HABITS_KEY = "habits";
+    const STORAGE_XP_KEY = "xp";
+    const REWARD_XP = 10;
+
+    let habits = [];
+    let xp = 0;
+
+    const habitForm = document.getElementById("habitForm");
+    const habitInput = document.getElementById("habitInput");
+    const habitList = document.getElementById("habitList");
+    const xpValue = document.getElementById("xpValue");
+    const levelValue = document.getElementById("levelValue");
+    const habitCount = document.getElementById("habitCount");
+    const message = document.getElementById("message");
+    const progressText = document.getElementById("progressText");
+    const progressBar = document.getElementById("progressBar");
+
+    function getLevel() {
+      return 1 + Math.floor(xp / 100);
+    }
+
+    function showMessage(text, isError = false) {
+      message.textContent = text;
+      message.classList.toggle("error", isError);
+    }
+
+    function createId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+
+    function addHabit(title) {
+      const cleanTitle = title.trim();
+      if (cleanTitle.length < 1 || cleanTitle.length > 80) {
+        showMessage("Введите название длиной от 1 до 80 символов.", true);
+        return;
+      }
+
+      habits.push({
+        id: createId(),
+        title: cleanTitle,
+        xp: REWARD_XP,
+        done: false
+      });
+
+      saveData();
+      renderHabits();
+      habitInput.value = "";
+      showMessage("Привычка добавлена. За выполнение можно получить 10 XP.");
+      habitInput.focus();
+    }
+
+    function toggleHabit(id) {
+      const habit = habits.find(item => item.id === id);
+      if (!habit) return;
+
+      habit.done = !habit.done;
+      xp = calculateXp();
+      saveData();
+      renderHabits();
+      showMessage(habit.done ? "Отлично! Начислено 10 XP." : "Отметка снята: 10 XP вычтено.");
+    }
+
+    function deleteHabit(id) {
+      const habit = habits.find(item => item.id === id);
+      if (!habit) return;
+
+      habits = habits.filter(item => item.id !== id);
+      xp = calculateXp();
+      saveData();
+      renderHabits();
+      showMessage(habit.done ? "Выполненная привычка удалена, её 10 XP вычтено." : "Привычка удалена.");
+    }
+
+    function calculateXp() {
+      return habits.reduce((total, habit) => total + (habit.done ? habit.xp : 0), 0);
+    }
+
+    function renderHabits() {
+      habitList.replaceChildren();
+
+      if (habits.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Пока здесь пусто. Добавьте первую привычку!";
+        habitList.appendChild(empty);
+      } else {
+        habits.forEach(habit => {
+          const row = document.createElement("article");
+          row.className = "habit" + (habit.done ? " done" : "");
+
+          const main = document.createElement("div");
+          main.className = "habit-main";
+
+          const title = document.createElement("span");
+          title.className = "habit-title";
+          title.textContent = habit.title;
+
+          const reward = document.createElement("span");
+          reward.className = "habit-reward";
+          reward.textContent = habit.done ? "Выполнено · +" + habit.xp + " XP" : "Награда · " + habit.xp + " XP";
+
+          const toggleButton = document.createElement("button");
+          toggleButton.className = "toggle-btn";
+          toggleButton.type = "button";
+          toggleButton.textContent = habit.done ? "✓ Выполнено" : "Отметить";
+          toggleButton.setAttribute("aria-label", (habit.done ? "Снять выполнение: " : "Выполнить: ") + habit.title);
+          toggleButton.addEventListener("click", () => toggleHabit(habit.id));
+
+          const deleteButton = document.createElement("button");
+          deleteButton.className = "delete-btn";
+          deleteButton.type = "button";
+          deleteButton.textContent = "Удалить";
+          deleteButton.setAttribute("aria-label", "Удалить: " + habit.title);
+          deleteButton.addEventListener("click", () => deleteHabit(habit.id));
+
+          main.append(title, reward);
+          row.append(main, toggleButton, deleteButton);
+          habitList.appendChild(row);
+        });
+      }
+
+      xpValue.textContent = String(xp);
+      levelValue.textContent = String(getLevel());
+      habitCount.textContent = habits.length + (habits.length === 1 ? " привычка" : " привычек");
+
+      const progress = xp % 100;
+      progressText.textContent = progress + " / 100 XP";
+      progressBar.style.width = progress + "%";
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_HABITS_KEY, JSON.stringify(habits));
+        localStorage.setItem(STORAGE_XP_KEY, String(xp));
+        return true;
+      } catch (error) {
+        showMessage("Не удалось сохранить данные. Изменения пока остаются только в памяти этой вкладки.", true);
+        return false;
+      }
+    }
+
+    function isValidHabits(value) {
+      if (!Array.isArray(value)) return false;
+      const ids = new Set();
+
+      return value.every(habit => {
+        if (!habit || typeof habit !== "object") return false;
+        if (typeof habit.id !== "string" || habit.id.length === 0 || ids.has(habit.id)) return false;
+        if (typeof habit.title !== "string" || habit.title.trim().length < 1 || habit.title.length > 80) return false;
+        if (habit.xp !== REWARD_XP || typeof habit.done !== "boolean") return false;
+        ids.add(habit.id);
+        return true;
+      });
+    }
+
+    function loadHabits() {
+      try {
+        const raw = localStorage.getItem(STORAGE_HABITS_KEY);
+        if (raw === null) return [];
+
+        const parsed = JSON.parse(raw);
+        if (!isValidHabits(parsed)) {
+          localStorage.setItem("habits_backup", raw);
+          showMessage("Сохранённые привычки имеют неверный формат. Исходные данные скопированы в habits_backup.", true);
+          return [];
+        }
+        return parsed;
+      } catch (error) {
+        try {
+          const raw = localStorage.getItem(STORAGE_HABITS_KEY);
+          if (raw !== null) localStorage.setItem("habits_backup", raw);
+        } catch (backupError) {
+          // Хранилище может быть недоступно; приложение продолжит работу в памяти.
+        }
+        showMessage("Не удалось прочитать сохранённые привычки. Проверьте данные в браузере.", true);
+        return [];
+      }
+    }
+
+    function loadXp() {
+      try {
+        const raw = localStorage.getItem(STORAGE_XP_KEY);
+        if (raw === null || raw.trim() === "") return null;
+        const value = Number(raw);
+        if (!Number.isInteger(value) || value < 0) return null;
+        return value;
+      } catch (error) {
+        showMessage("Не удалось прочитать XP из хранилища.", true);
+        return null;
+      }
+    }
+
+    function initializeApp() {
+      habits = loadHabits();
+      const savedXp = loadXp();
+      const calculatedXp = calculateXp();
+
+      // В Base общий XP всегда равен сумме наград выполненных привычек.
+      xp = savedXp === calculatedXp ? savedXp : calculatedXp;
+
+      if (savedXp !== null && savedXp !== calculatedXp) {
+        showMessage("XP был восстановлен по списку выполненных привычек.");
+        saveData();
+      } else if (savedXp === null && habits.length > 0) {
+        saveData();
+      }
+
+      renderHabits();
+    }
+
+    habitForm.addEventListener("submit", event => {
+      event.preventDefault();
+      addHabit(habitInput.value);
+    });
+
+    initializeApp();
+  </script>
+</body>
+</html>
